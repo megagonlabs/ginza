@@ -1,4 +1,5 @@
 # coding: utf8
+import json
 from typing import Iterable, Optional
 
 import thinc
@@ -137,35 +138,27 @@ def format_doc(
 
 
 def format_json(sent: Span) -> str:
-    token_lines = ",\n".join(
-        f"""       {{"id":{
-            token.i - sent.start + 1
-        },"orth":"{
-            token.orth_
-        }","tag":"{
-            token.tag_
-        }","pos":"{
-            token.pos_
-        }","lemma":"{
-            _safe_lemma_(token)
-        }","norm":"{
-            _safe_norm_(token)
-        }","head":{
-            token.head.i - token.i
-        },"dep":"{
-            token.dep_
-        }","ner":"{
-            token.ent_iob_
-        }{
-            "-" + token.ent_type_ if token.ent_type_ else ""
-        }"{
-            ',"whitespacce":"' + token.whitespace_ + '"' if token.whitespace_ else ""
-        }}}""" for token in sent
-    )
+    lines = []
+    for token in sent:
+        fields = {
+            "id": token.i - sent.start + 1,
+            "orth": token.orth_,
+            "tag": token.tag_,
+            "pos": token.pos_,
+            "lemma": _safe_lemma_(token),
+            "norm": _safe_norm_(token),
+            "head": token.head.i - token.i,
+            "dep": token.dep_,
+            "ner": token.ent_iob_ + ("-" + token.ent_type_ if token.ent_type_ else ""),
+        }
+        if token.whitespace_:
+            fields["whitespacce"] = token.whitespace_
+        lines.append("       " + json.dumps(fields, ensure_ascii=False, separators=(",", ":")))
+    token_lines = ",\n".join(lines)
     return f""" {{
   "paragraphs": [
    {{
-    "raw": "{sent.text}",
+    "raw": {json.dumps(sent.text, ensure_ascii=False)},
     "sentences": [
      {{
       "tokens": [
