@@ -2,7 +2,23 @@
 import json
 import pytest
 
-from ginza.analyzer import Analyzer
+from spacy.tokens import Doc
+from spacy.vocab import Vocab
+
+from ginza.analyzer import Analyzer, format_json
+
+
+@pytest.mark.parametrize("text", ['"銀座"', r"\new", "東\t京"])
+def test_json_escapes_text_and_annotations(text):
+    doc = Doc(Vocab(), words=[text, "駅"], spaces=[True, False])
+    doc[0].lemma_ = text
+    doc[0].norm_ = text
+
+    paragraph = json.loads(format_json(doc[:]))["paragraphs"][0]
+    assert paragraph["raw"] == doc.text
+    token = paragraph["sentences"][0]["tokens"][0]
+    assert token["orth"] == token["lemma"] == token["norm"] == text
+    assert token["id"] == 1
 
 
 TOKEN_TESTS = [
@@ -30,7 +46,7 @@ BATCH_TESTS = [
 @pytest.fixture
 def analyzer() -> Analyzer:
     default_params = dict(
-        model_name_or_path=None,
+        model_name_or_path="ja_ginza",
         split_mode=None,
         hash_comment="print",
         output_format="conllu",
